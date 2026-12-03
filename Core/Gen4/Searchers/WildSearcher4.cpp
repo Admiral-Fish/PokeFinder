@@ -88,13 +88,9 @@ static u16 modifyHGSSStepEncounterRate(u16 encounterRate, Lead lead, bool whiteF
 static u16 getHGSSMovementRate(Encounter encounter, u8 movement, u8 radio);
 static u8 getStepMovements(u8 graceRatio, u16 encounterRate, Lead lead, bool whiteFlute);
 
-static bool getStepEncounter(u32 seed, u32 targetAdvance, u16 encounterRate, Lead lead, bool whiteFlute, bool fastMovement,
+static bool getStepEncounter(u8 movementRatio, u8 encounterRatio, u16 encounterRate, Lead lead, bool whiteFlute, bool fastMovement,
                              u8 dateModifier)
 {
-    PokeRNG movementRNG(seed, targetAdvance);
-    PokeRNG encounterRNG(seed, targetAdvance + 1);
-    u8 movementRatio = movementRNG.nextUShort() / 0x290;
-    u8 encounterRatio = encounterRNG.nextUShort() / 0x290;
     u16 movementRate = (fastMovement ? 70 : 40) + dateModifier;
 
     if (lead == Lead::ArenaTrap)
@@ -107,13 +103,6 @@ static bool getStepEncounter(u32 seed, u32 targetAdvance, u16 encounterRate, Lea
     }
 
     return movementRatio < movementRate && encounterRatio < encounterRate;
-}
-
-static u8 getGraceRatio(u32 seed, u32 targetAdvance)
-{
-    PokeRNG rng(seed, targetAdvance);
-    // The grace bypass roll is the RNG call immediately before the two normal DPPt encounter rolls.
-    return static_cast<u8>((rng.getSeed() >> 16) / 0x290);
 }
 
 static bool getHGSSStepEncounter(u32 seed, u32 targetAdvance, u16 encounterRate, Encounter encounter, Lead lead, bool whiteFlute, u8 movement,
@@ -226,6 +215,12 @@ static bool getBestDPPtStepEncounter(u32 seed, u32 targetAdvance, u16 encounterR
 
     std::sort(candidates.begin(), candidates.end(), [](const Candidate &left, const Candidate &right) { return left.score < right.score; });
 
+    PokeRNG go(seed, targetAdvance);
+    // The grace bypass roll immediately precedes the two normal DPPt encounter rolls.
+    u8 graceRatio = (go.getSeed() >> 16) / 0x290;
+    u8 movementRatio = go.nextUShort() / 0x290;
+    u8 encounterRatio = go.nextUShort() / 0x290;
+
     for (const auto &candidate : candidates)
     {
         bool whiteFlute = candidate.modifier == WhiteFluteStepModifier || candidate.modifier == WhiteFluteDateModifier5StepModifier
@@ -234,9 +229,9 @@ static bool getBestDPPtStepEncounter(u32 seed, u32 targetAdvance, u16 encounterR
             : candidate.modifier == DateModifier10StepModifier || candidate.modifier == WhiteFluteDateModifier10StepModifier ? 10
                                                                                                                              : 0;
         bool fastMovement = candidate.movement == 2 || candidate.movement == 3;
-        if (getStepEncounter(seed, targetAdvance, encounterRate, lead, whiteFlute, fastMovement, dateModifier))
+        if (getStepEncounter(movementRatio, encounterRatio, encounterRate, lead, whiteFlute, fastMovement, dateModifier))
         {
-            *movements = getStepMovements(getGraceRatio(seed, targetAdvance), encounterRate, lead, whiteFlute);
+            *movements = getStepMovements(graceRatio, encounterRate, lead, whiteFlute);
             *movement = candidate.movement;
             *modifier = candidate.modifier;
             return true;

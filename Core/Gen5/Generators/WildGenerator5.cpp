@@ -241,15 +241,10 @@ std::vector<WildState5> WildGenerator5::generate(u64 seed, const std::vector<std
     bool bw2 = (profile.getVersion() & Game::BW2) != Game::None;
     bool bw = (profile.getVersion() & Game::BW) != Game::None;
     BWRNG rng(seed, start);
-    BWRNG encounterRNG(seed, start);
     u32 triggerOffset = 0;
     if (searchMovingTrigger)
     {
-        if (bw2)
-        {
-            triggerOffset = isStepModifier(lead) ? 0 : 1;
-        }
-        else if (bw && (lead == Lead::None || lead <= Lead::SynchronizeEnd))
+        if (bw && (lead == Lead::None || lead <= Lead::SynchronizeEnd))
         {
             triggerOffset = 1;
         }
@@ -289,12 +284,10 @@ std::vector<WildState5> WildGenerator5::generate(u64 seed, const std::vector<std
     std::vector<WildState5> states;
     for (u32 cnt = 0; cnt <= maxAdvances; cnt++)
     {
-        BWRNG payloadRNG(searchMovingTrigger ? encounterRNG : rng);
-        if (searchMovingTrigger && bw && start + cnt > 0)
-        {
-            payloadRNG = BWRNG(seed, start + cnt - 1);
-        }
-        BWRNG go(payloadRNG, jump);
+        u32 frame = start + cnt;
+        bool usePreviousFrame = searchMovingTrigger && bw && frame != 0;
+        BWRNG go(usePreviousFrame ? seed : rng.getSeed(), usePreviousFrame ? frame - 1 : 0);
+        go.jump(jump);
 
         bool valid = true;
         if (phenomenon)
@@ -311,7 +304,7 @@ std::vector<WildState5> WildGenerator5::generate(u64 seed, const std::vector<std
             && (lead == Lead::None || lead <= Lead::SynchronizeEnd || isStepModifier(lead) || lead == Lead::CompoundEyes
                 || lead == Lead::SuctionCups))
         {
-            getPercentRand(go, bw);
+            go.next();
         }
 
         if (lead != Lead::CompoundEyes && lead != Lead::SuctionCups && (!searchMovingTrigger || !isStepModifier(lead)))
@@ -362,14 +355,13 @@ std::vector<WildState5> WildGenerator5::generate(u64 seed, const std::vector<std
         if (requireMovingTrigger && movingSteps == StepEncounter5::impossible)
         {
             rng.nextUInt(0x1fff);
-            encounterRNG.next();
             triggerRNG.next();
             continue;
         }
 
         if (searchMovingTrigger && !bw2)
         {
-            getMovingTrigger(go);
+            go.next();
         }
 
         if (nsPokemonReleasedOffset)
@@ -433,7 +425,6 @@ std::vector<WildState5> WildGenerator5::generate(u64 seed, const std::vector<std
         u32 prng = rng.nextUInt();
         if (searchMovingTrigger)
         {
-            encounterRNG.next();
             triggerRNG.next();
         }
         for (const auto &iv : ivs)
