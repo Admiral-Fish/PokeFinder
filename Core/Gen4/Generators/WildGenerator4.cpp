@@ -28,6 +28,7 @@
 #include <Core/RNG/LCRNG.hpp>
 #include <Core/Util/EncounterSlot.hpp>
 #include <Core/Util/Utilities.hpp>
+#include <algorithm>
 
 static u32 getBattleAdvances(const EncounterArea4 &area, Game version)
 {
@@ -76,14 +77,129 @@ static u16 getItem(u8 rand, Lead lead, const PersonalInfo *info)
     }
 }
 
+static bool getStepEncounter(u8 movementRatio, u8 movementRate, u8 encounterRatio, u8 encounterRate)
+{
+    return movementRatio < movementRate && encounterRatio < encounterRate;
+}
+
+static u8 getStepMovements(u8 graceRatio, u16 encounterRate)
+{
+    if (graceRatio < 5)
+    {
+        return 0;
+    }
+
+    u8 rate = encounterRate / 10;
+    if (rate > 8)
+    {
+        rate = 8;
+    }
+
+    return 8 - rate;
+}
+
+static u16 modifyEncounterRate(u16 encounterRate, Lead lead, bool whiteFlute)
+{
+    if (lead == Lead::ArenaTrap)
+    {
+        encounterRate *= 2;
+    }
+    if (whiteFlute)
+    {
+        encounterRate += encounterRate / 2;
+    }
+
+    return std::min<u16>(encounterRate, 100);
+}
+
+static u16 getHGSSMovementRate(Encounter encounter, u8 movement, u8 radio)
+{
+    u16 movementRate;
+    switch (movement)
+    {
+    case 1: // Running
+        movementRate = 40;
+        break;
+    case 2: // Biking
+        movementRate = 70;
+        break;
+    case 3: // Walking long grass
+        movementRate = 60;
+        break;
+    case 4: // Running long grass
+        movementRate = 80;
+        break;
+    case 5: // Surfing
+        movementRate = 40;
+        break;
+    case 0:
+    default:
+        movementRate = encounter == Encounter::Surfing ? 40 : 20;
+        break;
+    }
+
+    if (radio == 4)
+    {
+        movementRate += 25;
+    }
+    else if (radio == 5)
+    {
+        movementRate -= 25;
+    }
+
+    return std::min<u16>(movementRate, 100);
+}
+
+static u8 getHGSSStepMovements(u8 movementRatio, u8 encounterRatio, u16 encounterRate, Encounter encounter, u8 movement, u8 radio)
+{
+    if (encounterRatio >= encounterRate)
+    {
+        return 0xff;
+    }
+
+    u16 movementRate = getHGSSMovementRate(encounter, movement, radio);
+    if (movementRatio < movementRate)
+    {
+        return 3;
+    }
+    if (movementRatio < std::min<u16>(movementRate + 30, 100))
+    {
+        return 4;
+    }
+    if (movementRatio < std::min<u16>(movementRate + 40, 100))
+    {
+        return 5;
+    }
+    if (movementRatio < std::min<u16>(movementRate + 60, 100))
+    {
+        return 6;
+    }
+
+    return 0xff;
+}
+
 WildGenerator4::WildGenerator4(u32 initialAdvances, u32 maxAdvances, u32 offset, Method method, Lead lead, bool feebasTile, bool shiny,
-                               bool unownRadio, u8 happiness, const EncounterArea4 &area, const Profile4 &profile,
-                               const WildStateFilter &filter) :
+                               bool unownRadio, u8 happiness, bool searchStepEncounter, bool whiteFlute, bool fastMovement, s8 dateModifier,
+                               u8 movement, u8 radio, const EncounterArea4 &area, const Profile4 &profile, const WildStateFilter &filter) :
     WildGenerator(initialAdvances, maxAdvances, offset, method, lead, area, profile, filter),
     feebasTile(feebasTile),
     shiny(shiny),
     unownRadio(unownRadio),
+    searchStepEncounter(searchStepEncounter),
+    whiteFlute(whiteFlute),
+    fastMovement(fastMovement),
+    dateModifier(dateModifier),
+    movement(movement),
+    radio(radio),
     happiness(happiness)
+{
+}
+
+WildGenerator4::WildGenerator4(u32 initialAdvances, u32 maxAdvances, u32 offset, Method method, Lead lead, bool feebasTile, bool shiny,
+                               bool unownRadio, u8 happiness, const EncounterArea4 &area, const Profile4 &profile,
+                               const WildStateFilter &filter) :
+    WildGenerator4(initialAdvances, maxAdvances, offset, method, lead, feebasTile, shiny, unownRadio, happiness, false, false, false, 0, 0,
+                   0, area, profile, filter)
 {
 }
 
@@ -116,6 +232,12 @@ std::vector<WildGeneratorState4> WildGenerator4::generateMethodJ(u32 seed) const
     std::vector<WildGeneratorState4> states;
 
     u8 thresh = area.getRate();
+    if (searchStepEncounter)
+    {
+        thresh = modifyEncounterRate(thresh, lead, whiteFlute);
+    }
+    int movementRate = (fastMovement ? 70 : 40) + dateModifier;
+
     auto modifiedSlots = area.getSlots(lead);
     bool feebas = area.feebasLocation(profile.getVersion()) && feebasTile;
 
@@ -123,12 +245,23 @@ std::vector<WildGeneratorState4> WildGenerator4::generateMethodJ(u32 seed) const
     auto jump = rng.getJump(offset);
 
     u32 battleAdvancesConst = getBattleAdvances(area, profile.getVersion());
-
     for (u32 cnt = 0; cnt <= maxAdvances; cnt++)
     {
-        u32 battleAdvances = battleAdvancesConst + initialAdvances + offset + cnt;
+        u32 targetAdvance = initialAdvances + offset + cnt;
+        u32 payloadAdvance = targetAdvance + (searchStepEncounter ? 2 : 0);
+        u32 battleAdvances = battleAdvancesConst + payloadAdvance;
         PokeRNG go(rng, jump);
+        u8 movements = 0;
         bool valid = true;
+        if (searchStepEncounter)
+        {
+            // During the DPPt grace period, a 5% roll immediately before the normal encounter rolls can bypass the setup movements.
+            u8 graceRatio = static_cast<u8>((go.getSeed() >> 16) / 0x290);
+            u8 movementRatio = go.nextUShort() / 0x290;
+            u8 encounterRatio = go.nextUShort() / 0x290;
+            valid = getStepEncounter(movementRatio, movementRate, encounterRatio, thresh);
+            movements = getStepMovements(graceRatio, thresh);
+        }
 
         // Fishing nibble check
         if (isAnyOf(area.getEncounter(), Encounter::OldRod, Encounter::GoodRod, Encounter::SuperRod)
@@ -237,7 +370,7 @@ std::vector<WildGeneratorState4> WildGenerator4::generateMethodJ(u32 seed) const
 
         WildGeneratorState4 state(rng.nextUShort(), battleAdvances, initialAdvances + cnt, pid, ivs, pid & 1,
                                   Utilities::getGender(pid, info), level, nature, Utilities::getShiny<true>(pid, tsv), encounterSlot, item,
-                                  slot.getSpecie(), form, info, valid);
+                                  slot.getSpecie(), form, info, movements, valid);
         if (filter.compare(static_cast<const WildGeneratorState &>(state)))
         {
             states.emplace_back(state);
@@ -264,6 +397,11 @@ std::vector<WildGeneratorState4> WildGenerator4::generateMethodK(u32 seed) const
     {
         rate *= 2;
     }
+    else if (searchStepEncounter)
+    {
+        rate = modifyEncounterRate(rate, lead, whiteFlute);
+    }
+
     auto modifiedSlots = area.getSlots(lead);
     bool safari = area.safariZone(profile.getVersion());
 
@@ -274,12 +412,20 @@ std::vector<WildGeneratorState4> WildGenerator4::generateMethodK(u32 seed) const
     auto jump = rng.getJump(offset);
 
     u32 battleAdvancesConst = getBattleAdvances(area, profile.getVersion());
-
     for (u32 cnt = 0; cnt <= maxAdvances; cnt++)
     {
         u32 battleAdvances = battleAdvancesConst + initialAdvances + offset + cnt;
         PokeRNG go(rng, jump);
+        u8 movements = 0;
         bool valid = true;
+
+        if (searchStepEncounter)
+        {
+            u8 movementRatio = go.nextUShort(100, &battleAdvances);
+            u8 encounterRatio = go.nextUShort(100, &battleAdvances);
+            movements = getHGSSStepMovements(movementRatio, encounterRatio, rate, area.getEncounter(), movement, radio);
+            valid = movements != 0xff;
+        }
 
         // Rock smash/fishing nibble check
         if (isAnyOf(area.getEncounter(), Encounter::RockSmash, Encounter::OldRod, Encounter::GoodRod, Encounter::SuperRod)
@@ -466,7 +612,7 @@ std::vector<WildGeneratorState4> WildGenerator4::generateMethodK(u32 seed) const
 
         WildGeneratorState4 state(rng.nextUShort(), battleAdvances, initialAdvances + cnt, pid, ivs, pid & 1,
                                   Utilities::getGender(pid, info), level, nature, Utilities::getShiny<true>(pid, tsv), encounterSlot, item,
-                                  slot.getSpecie(), form, info, valid);
+                                  slot.getSpecie(), form, info, movements, valid);
         if (filter.compare(static_cast<const WildGeneratorState &>(state)))
         {
             states.emplace_back(state);
