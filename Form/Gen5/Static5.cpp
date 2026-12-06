@@ -387,7 +387,7 @@ void Static5::search()
                                        staticTemplate, filter);
         if (shaCache && shaCache->isValid(*currentProfile))
         {
-            auto shaMap = shaCache->getCache(initialAdvances, maxIVAdvances, start, end, ivMap, type, *currentProfile);
+            auto shaMap = shaCache->getCache(initialIVAdvances, maxIVAdvances, start, end, ivMap, type, *currentProfile);
             searcher = new StaticSearcher5CacheFast(initialIVAdvances, maxIVAdvances, shaMap, ivMap, generator, *currentProfile);
         }
         else
