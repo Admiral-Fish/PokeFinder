@@ -721,17 +721,17 @@
 <context>
     <name>EggGeneratorModel4</name>
     <message>
-        <location filename="../../Model/Gen4/EggModel4.cpp" line="63"/>
+        <location filename="../../Model/Gen4/EggModel4.cpp" line="62"/>
         <source>Square</source>
         <translation></translation>
     </message>
     <message>
-        <location filename="../../Model/Gen4/EggModel4.cpp" line="63"/>
+        <location filename="../../Model/Gen4/EggModel4.cpp" line="62"/>
         <source>Star</source>
         <translation></translation>
     </message>
     <message>
-        <location filename="../../Model/Gen4/EggModel4.cpp" line="63"/>
+        <location filename="../../Model/Gen4/EggModel4.cpp" line="62"/>
         <source>No</source>
         <translation>Nein</translation>
     </message>
@@ -1134,17 +1134,17 @@
 <context>
     <name>EggSearcherModel4</name>
     <message>
-        <location filename="../../Model/Gen4/EggModel4.cpp" line="169"/>
+        <location filename="../../Model/Gen4/EggModel4.cpp" line="175"/>
         <source>Square</source>
         <translation></translation>
     </message>
     <message>
-        <location filename="../../Model/Gen4/EggModel4.cpp" line="169"/>
+        <location filename="../../Model/Gen4/EggModel4.cpp" line="175"/>
         <source>Star</source>
         <translation></translation>
     </message>
     <message>
-        <location filename="../../Model/Gen4/EggModel4.cpp" line="169"/>
+        <location filename="../../Model/Gen4/EggModel4.cpp" line="175"/>
         <source>No</source>
         <translation>Nein</translation>
     </message>
@@ -3484,34 +3484,34 @@
         <translation>Startdatum ist nach Enddatum</translation>
     </message>
     <message>
-        <location filename="../Gen5/HiddenGrotto.cpp" line="659"/>
+        <location filename="../Gen5/HiddenGrotto.cpp" line="660"/>
         <source>Settings are configured for fast IV/SHA searching</source>
         <translation>Einstellungen sind für schnelle IV/SHA Suche konfiguriert</translation>
     </message>
     <message>
-        <location filename="../Gen5/HiddenGrotto.cpp" line="664"/>
+        <location filename="../Gen5/HiddenGrotto.cpp" line="665"/>
         <source>Settings are configured for fast IV searching.
 Profile is missing or has an incompatible SHA cache.</source>
         <translation>Einstellungen sind für schnelle IV Suche konfiguriert.
 Profil hat kein oder ein inkompatibles SHA Cache.</translation>
     </message>
     <message>
-        <location filename="../Gen5/HiddenGrotto.cpp" line="671"/>
+        <location filename="../Gen5/HiddenGrotto.cpp" line="672"/>
         <source>Profile does not have a IV cache file configured</source>
         <translation>Profil hat keine IV cache Datei Konfiguriert</translation>
     </message>
     <message>
-        <location filename="../Gen5/HiddenGrotto.cpp" line="676"/>
+        <location filename="../Gen5/HiddenGrotto.cpp" line="677"/>
         <source>Settings are not configured for fast searching</source>
         <translation>Schnellsuche ist aufgrund der IV Advances oder IV Filter deaktiviert</translation>
     </message>
     <message>
-        <location filename="../Gen5/HiddenGrotto.cpp" line="677"/>
+        <location filename="../Gen5/HiddenGrotto.cpp" line="678"/>
         <source>Keep initial/max advances below %1/%2</source>
         <translation>Lasse Minimale/Maximale IV Advances unter %1/%2</translation>
     </message>
     <message>
-        <location filename="../Gen5/HiddenGrotto.cpp" line="678"/>
+        <location filename="../Gen5/HiddenGrotto.cpp" line="679"/>
         <source>Ensure IV filters are set to common spreads</source>
         <translation>Setze IV Filter auf häufig verwendete IV spreads</translation>
     </message>
@@ -4686,10 +4686,6 @@ Profil hat kein oder ein inkompatibles SHA Cache.</translation>
         <translation>Max. Advances</translation>
     </message>
     <message>
-        <source>Brute Force Range</source>
-        <translation>Bereich erzwingen</translation>
-    </message>
-    <message>
         <source>Generate</source>
         <translation>Generieren</translation>
     </message>
@@ -4732,6 +4728,10 @@ Profil hat kein oder ein inkompatibles SHA Cache.</translation>
         <location filename="../Gen3/Tools/JirachiAdvancer.cpp" line="97"/>
         <source>%1: Accept Jirachi</source>
         <translation>%1: Jirachi annehmen</translation>
+    </message>
+    <message>
+        <source>Max actions</source>
+        <translation type="unfinished"></translation>
     </message>
 </context>
 <context>
@@ -5895,10 +5895,6 @@ Profil hat kein oder ein inkompatibles SHA Cache.</translation>
         <translation>TID</translation>
     </message>
     <message>
-        <source>Accept</source>
-        <translation>Bestätigen</translation>
-    </message>
-    <message>
         <source>Version</source>
         <translation>Version</translation>
     </message>
@@ -6069,6 +6065,10 @@ Profil hat kein oder ein inkompatibles SHA Cache.</translation>
     <message>
         <source>SHA Cache</source>
         <translation></translation>
+    </message>
+    <message>
+        <source>Okay</source>
+        <translation type="unfinished"></translation>
     </message>
 </context>
 <context>
@@ -8076,34 +8076,34 @@ Profil hat kein oder ein inkompatibles SHA Cache.</translation>
         <translation>Startdatum ist nach Enddatum</translation>
     </message>
     <message>
-        <location filename="../Gen5/Static5.cpp" line="465"/>
+        <location filename="../Gen5/Static5.cpp" line="466"/>
         <source>Settings are configured for fast IV/SHA searching</source>
         <translation>Einstellungen sind für schnelle IV/SHA Suche konfiguriert</translation>
     </message>
     <message>
-        <location filename="../Gen5/Static5.cpp" line="470"/>
+        <location filename="../Gen5/Static5.cpp" line="471"/>
         <source>Settings are configured for fast IV searching.
 Profile is missing or has an incompatible SHA cache.</source>
         <translation>Einstellungen sind für schnelle IV Suche konfiguriert.
 Profil hat kein oder ein inkompatibles SHA Cache.</translation>
     </message>
     <message>
-        <location filename="../Gen5/Static5.cpp" line="477"/>
+        <location filename="../Gen5/Static5.cpp" line="478"/>
         <source>Profile does not have a IV cache file configured</source>
         <translation>Profil hat keine IV cache Datei Konfiguriert</translation>
     </message>
     <message>
-        <location filename="../Gen5/Static5.cpp" line="482"/>
+        <location filename="../Gen5/Static5.cpp" line="483"/>
         <source>Settings are not configured for fast searching</source>
         <translation>Schnellsuche ist aufgrund der IV Advances oder IV Filter deaktiviert</translation>
     </message>
     <message>
-        <location filename="../Gen5/Static5.cpp" line="483"/>
+        <location filename="../Gen5/Static5.cpp" line="484"/>
         <source>Keep initial/max advances below %1/%2</source>
         <translation>Lasse Minimale/Maximale IV Advances unter %1/%2</translation>
     </message>
     <message>
-        <location filename="../Gen5/Static5.cpp" line="484"/>
+        <location filename="../Gen5/Static5.cpp" line="485"/>
         <source>Ensure IV filters are set to common spreads</source>
         <translation>Setze IV Filter auf häufig verwendete IV spreads</translation>
     </message>
@@ -8749,17 +8749,17 @@ Profil hat kein oder ein inkompatibles SHA Cache.</translation>
 <context>
     <name>StaticSearcherModel4</name>
     <message>
-        <location filename="../../Model/Gen4/StaticModel4.cpp" line="150"/>
+        <location filename="../../Model/Gen4/StaticModel4.cpp" line="156"/>
         <source>Square</source>
         <translation></translation>
     </message>
     <message>
-        <location filename="../../Model/Gen4/StaticModel4.cpp" line="150"/>
+        <location filename="../../Model/Gen4/StaticModel4.cpp" line="156"/>
         <source>Star</source>
         <translation></translation>
     </message>
     <message>
-        <location filename="../../Model/Gen4/StaticModel4.cpp" line="150"/>
+        <location filename="../../Model/Gen4/StaticModel4.cpp" line="156"/>
         <source>No</source>
         <translation>Nein</translation>
     </message>
@@ -9700,23 +9700,23 @@ Profil hat kein oder ein inkompatibles SHA Cache.</translation>
     </message>
     <message>
         <location filename="../Gen4/Wild4.cpp" line="348"/>
-        <location filename="../Gen4/Wild4.cpp" line="665"/>
+        <location filename="../Gen4/Wild4.cpp" line="664"/>
         <source>Please select a single encounter slot for Poke Radar</source>
         <translation>Bitte nur einen einzigen Encounter Slot für Pokéradar RNG auswählen</translation>
     </message>
     <message>
         <location filename="../Gen4/Wild4.cpp" line="364"/>
-        <location filename="../Gen4/Wild4.cpp" line="681"/>
+        <location filename="../Gen4/Wild4.cpp" line="680"/>
         <source>Please select a single encounter slot for Honey Tree</source>
         <translation>Bitte nur einen einzigen Encounter Slot für Honigbaum RNG auswählen</translation>
     </message>
     <message>
-        <location filename="../Gen4/Wild4.cpp" line="709"/>
+        <location filename="../Gen4/Wild4.cpp" line="708"/>
         <source>Missing Flawless IV</source>
         <translation>Fehlender perfekter IV</translation>
     </message>
     <message>
-        <location filename="../Gen4/Wild4.cpp" line="709"/>
+        <location filename="../Gen4/Wild4.cpp" line="708"/>
         <source>This search needs at least one IV at 31</source>
         <translation>Diese Suche benötigt mindestens einen IV Wert auf 31</translation>
     </message>
@@ -9754,8 +9754,8 @@ Profil hat kein oder ein inkompatibles SHA Cache.</translation>
     <message>
         <location filename="../Gen4/Wild4.cpp" line="347"/>
         <location filename="../Gen4/Wild4.cpp" line="363"/>
-        <location filename="../Gen4/Wild4.cpp" line="664"/>
-        <location filename="../Gen4/Wild4.cpp" line="680"/>
+        <location filename="../Gen4/Wild4.cpp" line="663"/>
+        <location filename="../Gen4/Wild4.cpp" line="679"/>
         <source>Too many slots selected</source>
         <translation>Zu viele Slots ausgewählt</translation>
     </message>
@@ -10177,34 +10177,34 @@ Profil hat kein oder ein inkompatibles SHA Cache.</translation>
         <translation>Startdatum ist nach Enddatum</translation>
     </message>
     <message>
-        <location filename="../Gen5/Wild5.cpp" line="514"/>
+        <location filename="../Gen5/Wild5.cpp" line="515"/>
         <source>Settings are configured for fast IV/SHA searching</source>
         <translation>Einstellungen sind für schnelle IV/SHA Suche konfiguriert</translation>
     </message>
     <message>
-        <location filename="../Gen5/Wild5.cpp" line="519"/>
+        <location filename="../Gen5/Wild5.cpp" line="520"/>
         <source>Settings are configured for fast IV searching.
 Profile is missing or has an incompatible SHA cache.</source>
         <translation>Einstellungen sind für schnelle IV Suche konfiguriert.
 Profil hat kein oder ein inkompatibles SHA Cache.</translation>
     </message>
     <message>
-        <location filename="../Gen5/Wild5.cpp" line="526"/>
+        <location filename="../Gen5/Wild5.cpp" line="527"/>
         <source>Profile does not have a IV cache file configured</source>
         <translation>Profil hat keine IV cache Datei Konfiguriert</translation>
     </message>
     <message>
-        <location filename="../Gen5/Wild5.cpp" line="531"/>
+        <location filename="../Gen5/Wild5.cpp" line="532"/>
         <source>Settings are not configured for fast searching</source>
         <translation>Schnellsuche ist aufgrund der IV Advances oder IV Filter deaktiviert</translation>
     </message>
     <message>
-        <location filename="../Gen5/Wild5.cpp" line="532"/>
+        <location filename="../Gen5/Wild5.cpp" line="533"/>
         <source>Keep initial/max advances below %1/%2</source>
         <translation>Lasse Minimale/Maximale IV Advances unter %1/%2</translation>
     </message>
     <message>
-        <location filename="../Gen5/Wild5.cpp" line="533"/>
+        <location filename="../Gen5/Wild5.cpp" line="534"/>
         <source>Ensure IV filters are set to common spreads</source>
         <translation>Setze IV Filter auf häufig verwendete IV spreads</translation>
     </message>
@@ -11019,17 +11019,17 @@ Profil hat kein oder ein inkompatibles SHA Cache.</translation>
 <context>
     <name>WildSearcherModel4</name>
     <message>
-        <location filename="../../Model/Gen4/WildModel4.cpp" line="191"/>
+        <location filename="../../Model/Gen4/WildModel4.cpp" line="197"/>
         <source>Square</source>
         <translation></translation>
     </message>
     <message>
-        <location filename="../../Model/Gen4/WildModel4.cpp" line="191"/>
+        <location filename="../../Model/Gen4/WildModel4.cpp" line="197"/>
         <source>Star</source>
         <translation></translation>
     </message>
     <message>
-        <location filename="../../Model/Gen4/WildModel4.cpp" line="191"/>
+        <location filename="../../Model/Gen4/WildModel4.cpp" line="197"/>
         <source>No</source>
         <translation>Nein</translation>
     </message>
@@ -11142,17 +11142,17 @@ Profil hat kein oder ein inkompatibles SHA Cache.</translation>
 <context>
     <name>WildSearcherModel5</name>
     <message>
-        <location filename="../../Model/Gen5/WildModel5.cpp" line="200"/>
+        <location filename="../../Model/Gen5/WildModel5.cpp" line="205"/>
         <source>Square</source>
         <translation></translation>
     </message>
     <message>
-        <location filename="../../Model/Gen5/WildModel5.cpp" line="200"/>
+        <location filename="../../Model/Gen5/WildModel5.cpp" line="205"/>
         <source>Star</source>
         <translation></translation>
     </message>
     <message>
-        <location filename="../../Model/Gen5/WildModel5.cpp" line="200"/>
+        <location filename="../../Model/Gen5/WildModel5.cpp" line="205"/>
         <source>No</source>
         <translation>Nein</translation>
     </message>
