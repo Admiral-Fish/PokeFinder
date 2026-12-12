@@ -388,11 +388,12 @@ void Static5::search()
         if (shaCache && shaCache->isValid(*currentProfile))
         {
             auto shaMap = shaCache->getCache(initialIVAdvances, maxIVAdvances, start, end, ivMap, type, *currentProfile);
-            searcher = new StaticSearcher5CacheFast(initialIVAdvances, maxIVAdvances, shaMap, ivMap, generator, *currentProfile);
+            searcher = new StaticSearcher5CacheFast(initialIVAdvances, maxIVAdvances, std::move(shaMap), std::move(ivMap), generator,
+                                                    *currentProfile);
         }
         else
         {
-            searcher = new StaticSearcher5Fast(initialIVAdvances, maxIVAdvances, ivMap, generator, *currentProfile);
+            searcher = new StaticSearcher5Fast(initialIVAdvances, maxIVAdvances, std::move(ivMap), generator, *currentProfile);
         }
     }
     else

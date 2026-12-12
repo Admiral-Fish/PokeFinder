@@ -27,15 +27,6 @@
 #include <numeric>
 #include <variant>
 
-struct SeedCache
-{
-    std::array<u16, 10> entralinkCount;
-    std::array<u16, 10> normalCount;
-    std::array<u16, 6> roamerCount;
-    u32 seeds[];
-};
-static_assert(sizeof(SeedCache) == 52);
-
 static std::array<u8, 6> computeIVs(u32 seed, u32 advance, CacheType type)
 {
     std::array<u8, 6> ivs;
@@ -163,8 +154,14 @@ fph::MetaFphMap<u64, std::array<u8, 6>> IVCache::getCache(u32 initialAdvances, u
 std::vector<u32> IVCache::getSeeds(Game version, CacheType type) const
 {
     std::vector<u32> seeds;
+
+    const auto totalSize = [](auto first, auto last) {
+        return std::accumulate(first, last, 0, [](size_t total, const std::vector<u32> &bucket) { return total + bucket.size(); });
+    };
+
     if (type == CacheType::Entralink)
     {
+        seeds.reserve(totalSize(entralinkSeeds.begin(), entralinkSeeds.end()));
         for (int i = 0; i < entralinkSeeds.size(); i++)
         {
             seeds.insert(seeds.end(), entralinkSeeds[i].begin(), entralinkSeeds[i].end());
@@ -174,6 +171,7 @@ std::vector<u32> IVCache::getSeeds(Game version, CacheType type) const
     {
         int start = (version & Game::BW) != Game::None ? 0 : 2;
         int end = (version & Game::BW) != Game::None ? normalSeeds.size() - 2 : normalSeeds.size();
+        seeds.reserve(totalSize(normalSeeds.begin() + start, normalSeeds.begin() + end));
         for (int i = start; i < end; i++)
         {
             seeds.insert(seeds.end(), normalSeeds[i].begin(), normalSeeds[i].end());
@@ -181,6 +179,7 @@ std::vector<u32> IVCache::getSeeds(Game version, CacheType type) const
     }
     else
     {
+        seeds.reserve(totalSize(roamerSeeds.begin(), roamerSeeds.end()));
         for (int i = 0; i < roamerSeeds.size(); i++)
         {
             seeds.insert(seeds.end(), roamerSeeds[i].begin(), roamerSeeds[i].end());
