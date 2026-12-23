@@ -245,20 +245,20 @@ std::vector<WildGeneratorState4> WildGenerator4::generateMethodJ(u32 seed) const
     auto jump = rng.getJump(offset);
 
     u32 battleAdvancesConst = getBattleAdvances(area, profile.getVersion());
+
     for (u32 cnt = 0; cnt <= maxAdvances; cnt++)
     {
-        u32 targetAdvance = initialAdvances + offset + cnt;
-        u32 payloadAdvance = targetAdvance + (searchStepEncounter ? 2 : 0);
-        u32 battleAdvances = battleAdvancesConst + payloadAdvance;
+        u32 battleAdvances = battleAdvancesConst + initialAdvances + offset + cnt;
         PokeRNG go(rng, jump);
+
         u8 movements = 0;
         bool valid = true;
         if (searchStepEncounter)
         {
             // During the DPPt grace period, a 5% roll immediately before the normal encounter rolls can bypass the setup movements.
             u8 graceRatio = static_cast<u8>((go.getSeed() >> 16) / 0x290);
-            u8 movementRatio = go.nextUShort() / 0x290;
-            u8 encounterRatio = go.nextUShort() / 0x290;
+            u8 movementRatio = go.nextUShort<false>(100, &battleAdvances);
+            u8 encounterRatio = go.nextUShort<false>(100, &battleAdvances);
             valid = getStepEncounter(movementRatio, movementRate, encounterRatio, thresh);
             movements = getStepMovements(graceRatio, thresh);
         }
@@ -412,6 +412,7 @@ std::vector<WildGeneratorState4> WildGenerator4::generateMethodK(u32 seed) const
     auto jump = rng.getJump(offset);
 
     u32 battleAdvancesConst = getBattleAdvances(area, profile.getVersion());
+
     for (u32 cnt = 0; cnt <= maxAdvances; cnt++)
     {
         u32 battleAdvances = battleAdvancesConst + initialAdvances + offset + cnt;

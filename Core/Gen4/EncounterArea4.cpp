@@ -37,18 +37,20 @@ bool EncounterArea4::bikeOnlyLocation(Game version) const
 
 bool EncounterArea4::bikeRestrictedLocation(Game version) const
 {
-    if ((version & Game::DPPt) != Game::None)
+    if (encounter == Encounter::BugCatchingContest)
     {
-        return location == 13 || location == 139 || location == 165
-            || location == 166; // Mt. Coronet Summit, Acuity Lakefront, Route 216/217
+        return true;
     }
 
-    if ((version & Game::HGSS) == Game::None)
+    if ((version & Game::DPPt) != Game::None)
     {
-        return false;
+        // Mt. Coronet Summit, Acuity Lakefront, Route 216/217
+        return location == 13 || location == 139 || location == 165 || location == 166;
     }
-    return encounter == Encounter::BugCatchingContest || location == 6 || location == 11 || location == 28 || location == 29
-        || location == 30 || location == 89;
+    else
+    {
+        return location == 6 || location == 11 || location == 28 || location == 29 || location == 30 || location == 89;
+    }
 }
 
 bool EncounterArea4::feebasLocation(Game version) const
@@ -87,10 +89,14 @@ bool EncounterArea4::longGrass(Game version) const
 
     if ((version & Game::HGSS) != Game::None)
     {
-        return location == 23 || location == 24; // National Park
+        // National Park
+        return location == 23 || location == 24;
     }
-
-    return location == 156 || location == 163; // Route 210 (South), Route 214
+    else
+    {
+        // Route 210 (South), Route 214
+        return location == 156 || location == 163;
+    }
 }
 
 bool EncounterArea4::safariZone(Game version) const
