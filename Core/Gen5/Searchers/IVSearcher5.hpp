@@ -75,11 +75,11 @@ public:
      * @param generator State generator
      * @param profile Profile information
      */
-    IVSearcher5Fast(u32 initialAdvances, u32 maxAdvances, const fph::MetaFphMap<u64, std::array<u8, 6>> &ivCache,
-                    const Generator &generator, const Profile5 &profile);
+    IVSearcher5Fast(u32 initialAdvances, u32 maxAdvances, fph::MetaFphMap<u64, std::array<u8, 6>> &&ivCache, const Generator &generator,
+                    const Profile5 &profile);
 
 private:
-    fph::MetaFphMap<u64, std::array<u8, 6>> ivCache;
+    const fph::MetaFphMap<u64, std::array<u8, 6>> ivCache;
     u32 initialAdvances;
     u32 maxAdvances;
 
@@ -112,12 +112,12 @@ public:
      * @param generator State generator
      * @param profile Profile information
      */
-    IVSearcher5CacheFast(u32 initialAdvances, u32 maxAdvances, const fph::MetaFphMap<u64, u64> &sha1Cache,
-                         const fph::MetaFphMap<u64, std::array<u8, 6>> &ivCache, const Generator &generator, const Profile5 &profile);
+    IVSearcher5CacheFast(u32 initialAdvances, u32 maxAdvances, fph::MetaFphMap<u64, u64> &&sha1Cache,
+                         fph::MetaFphMap<u64, std::array<u8, 6>> &&ivCache, const Generator &generator, const Profile5 &profile);
 
 private:
-    fph::MetaFphMap<u64, u64> sha1Cache;
-    fph::MetaFphMap<u64, std::array<u8, 6>> ivCache;
+    const fph::MetaFphMap<u64, u64> sha1Cache;
+    const fph::MetaFphMap<u64, std::array<u8, 6>> ivCache;
     u32 initialAdvances;
     u32 maxAdvances;
 

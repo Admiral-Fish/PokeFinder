@@ -53,7 +53,10 @@ public:
     {
         for (auto &thread : threadContainer)
         {
-            thread.join();
+            if (thread.joinable())
+            {
+                thread.join();
+            }
         }
     };
 

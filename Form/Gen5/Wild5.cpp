@@ -457,11 +457,12 @@ void Wild5::search()
         if (shaCache && shaCache->isValid(*currentProfile))
         {
             auto shaMap = shaCache->getCache(initialIVAdvances, maxIVAdvances, start, end, ivMap, CacheType::Normal, *currentProfile);
-            searcher = new WildSearcher5CacheFast(initialIVAdvances, maxIVAdvances, shaMap, ivMap, generator, *currentProfile);
+            searcher = new WildSearcher5CacheFast(initialIVAdvances, maxIVAdvances, std::move(shaMap), std::move(ivMap), generator,
+                                                  *currentProfile);
         }
         else
         {
-            searcher = new WildSearcher5Fast(initialIVAdvances, maxIVAdvances, ivMap, generator, *currentProfile);
+            searcher = new WildSearcher5Fast(initialIVAdvances, maxIVAdvances, std::move(ivMap), generator, *currentProfile);
         }
     }
     else

@@ -606,11 +606,12 @@ void HiddenGrotto::pokemonSearch()
         if (shaCache && shaCache->isValid(*currentProfile))
         {
             auto shaMap = shaCache->getCache(initialIVAdvances, maxIVAdvances, start, end, ivMap, CacheType::Normal, *currentProfile);
-            searcher = new HiddenGrottoIVSearcherCacheFast(initialIVAdvances, maxIVAdvances, shaMap, ivMap, generator, *currentProfile);
+            searcher = new HiddenGrottoIVSearcherCacheFast(initialIVAdvances, maxIVAdvances, std::move(shaMap), std::move(ivMap), generator,
+                                                           *currentProfile);
         }
         else
         {
-            searcher = new HiddenGrottoIVSearcherFast(initialIVAdvances, maxIVAdvances, ivMap, generator, *currentProfile);
+            searcher = new HiddenGrottoIVSearcherFast(initialIVAdvances, maxIVAdvances, std::move(ivMap), generator, *currentProfile);
         }
     }
     else

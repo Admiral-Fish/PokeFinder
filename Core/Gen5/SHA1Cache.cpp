@@ -93,12 +93,12 @@ fph::MetaFphMap<u64, u64> SHA1Cache::getCache(u32 initialAdvance, u32 maxAdvance
     }
     else if (type == CacheType::Normal)
     {
-        file.seekg(countEntralink * sizeof(SHA1Seed), std::ios_base::cur);
+        file.seekg(static_cast<u64>(countEntralink) * sizeof(SHA1Seed), std::ios_base::cur);
         count = countNormal;
     }
     else
     {
-        file.seekg((countEntralink + countNormal) * sizeof(SHA1Seed), std::ios_base::cur);
+        file.seekg((static_cast<u64>(countEntralink) + static_cast<u64>(countNormal)) * sizeof(SHA1Seed), std::ios_base::cur);
         count = countRoamer;
     }
 
@@ -122,6 +122,7 @@ fph::MetaFphMap<u64, u64> SHA1Cache::getCache(u32 initialAdvance, u32 maxAdvance
                     if (ivCache.contains((j << 32) | (entry.seed >> 32)))
                     {
                         cache.emplace(entry.key.key, entry.seed);
+                        break;
                     }
                 }
             }

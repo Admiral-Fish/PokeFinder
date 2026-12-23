@@ -81,10 +81,12 @@ void IVSearcher5<Generator, State>::search(const Date &start, const Date &end)
 }
 
 template <class Generator, class State>
-IVSearcher5Fast<Generator, State>::IVSearcher5Fast(u32 initialAdvances, u32 maxAdvances,
-                                                   const fph::MetaFphMap<u64, std::array<u8, 6>> &ivCache, const Generator &generator,
-                                                   const Profile5 &profile) :
-    SearcherBase5<Generator, State>(generator, profile), ivCache(ivCache), initialAdvances(initialAdvances), maxAdvances(maxAdvances)
+IVSearcher5Fast<Generator, State>::IVSearcher5Fast(u32 initialAdvances, u32 maxAdvances, fph::MetaFphMap<u64, std::array<u8, 6>> &&ivCache,
+                                                   const Generator &generator, const Profile5 &profile) :
+    SearcherBase5<Generator, State>(generator, profile),
+    ivCache(std::move(ivCache)),
+    initialAdvances(initialAdvances),
+    maxAdvances(maxAdvances)
 {
 }
 
@@ -150,13 +152,12 @@ void IVSearcher5Fast<Generator, State>::search(const Date &start, const Date &en
 }
 
 template <class Generator, class State>
-IVSearcher5CacheFast<Generator, State>::IVSearcher5CacheFast(u32 initialAdvances, u32 maxAdvances,
-                                                             const fph::MetaFphMap<u64, u64> &sha1Cache,
-                                                             const fph::MetaFphMap<u64, std::array<u8, 6>> &ivCache,
-                                                             const Generator &generator, const Profile5 &profile) :
+IVSearcher5CacheFast<Generator, State>::IVSearcher5CacheFast(u32 initialAdvances, u32 maxAdvances, fph::MetaFphMap<u64, u64> &&sha1Cache,
+                                                             fph::MetaFphMap<u64, std::array<u8, 6>> &&ivCache, const Generator &generator,
+                                                             const Profile5 &profile) :
     SearcherBase5<Generator, State>(generator, profile),
-    sha1Cache(sha1Cache),
-    ivCache(ivCache),
+    sha1Cache(std::move(sha1Cache)),
+    ivCache(std::move(ivCache)),
     initialAdvances(initialAdvances),
     maxAdvances(maxAdvances)
 {
