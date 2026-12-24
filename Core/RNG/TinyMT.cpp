@@ -20,8 +20,7 @@
 #include "TinyMT.hpp"
 #include <Core/RNG/Jump.hpp>
 
-static const vuint128 polynomial = vuint128(0x8dcc50c798faba43, 0xd8524022ed8dff4a);
-static const vuint128 inverse = vuint128(0x80968734aa4c6306, 0xe3cdfeee6d61d04b);
+constexpr std::array<u64, 2> POLY = { 0x8dcc50c798faba43, 0x58524022ed8dff4a };
 
 TinyMT::TinyMT(u32 seed) : state(seed, 0x8f7011ee, 0xfc78ff1f, 0x3793fdff)
 {
@@ -72,19 +71,16 @@ void TinyMT::jump(u32 advances)
     }
     else
     {
-        auto jump = Jump::computeJumpPolynomial<127>(polynomial, inverse, advances);
+        auto jump = Jump::computeJumpPolynomial<127>(advances, POLY);
 
         vuint128 temp(0);
-        for (int i = 0; i < 2; i++)
+        for (int i = 0; i < 127; i++)
         {
-            for (int j = 0; j < 64; j++)
+            if ((jump[i / 64] >> (i % 64) & 1))
             {
-                if (jump.uint64[i] & (1ULL << j))
-                {
-                    temp = temp ^ state;
-                }
-                next();
+                temp = temp ^ state;
             }
+            next();
         }
 
         state = temp;

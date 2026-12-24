@@ -18,90 +18,86 @@
  */
 
 #include "Jump.hpp"
+#include <Core/RNG/SIMD.hpp>
+#include <algorithm>
+#include <bit>
 
-static const vuint128 MASK(0xffffffffffffffff, 0x7fffffffffffffff);
-
-/**
- * @brief Generates mask that determines if we need to reduce the polynomial by the characteristic
- * This takes the carry bit at 127 and fills all bits with that value to use as a mask
- *
- * @param x Input polynomial
- *
- * @return Computed reduction mask
- */
-static vuint128 generateReductionMask(const vuint128 &x)
+template <typename PolyType>
+static void setBit(PolyType &p, u32 pos)
 {
-    vuint128 top;
-#if defined(SIMD_X86)
-    top.uint128 = _mm_shuffle_epi32(x.uint128, 0xff);
-    top.uint128 = _mm_srai_epi32(top.uint128, 31);
-#elif defined(SIMD_ARM)
-    top.uint128 = vdupq_laneq_u32(x.uint128, 3);
-    top.uint128 = vreinterpretq_u32_s32(vshrq_n_s32(vreinterpretq_s32_u32(top.uint128), 31));
-#else
-    u64 bit = x.uint64[1] >> 63;
-    u64 mask = (static_cast<s64>(bit << 63) >> 63);
-    top.uint64 = { mask, mask };
-#endif
-    return top;
+    p[pos / 64] |= (1ULL << (pos % 64));
+}
+
+template <typename PolyType>
+static bool getBit(const PolyType &p, u32 pos)
+{
+    return (p[pos / 64] >> (pos % 64)) & 1;
+}
+
+template <int period>
+void xorShifted(PolyArray<period * 2> &dst, const PolyArray<period> &src, size_t bitShift)
+{
+    size_t wordShift = bitShift / 64;
+    size_t subShift = bitShift % 64;
+
+    if (subShift == 0)
+    {
+        for (size_t i = 0; i < src.size(); i++)
+        {
+            dst[i + wordShift] ^= src[i];
+        }
+    }
+    else
+    {
+        size_t invShift = 64 - subShift;
+        u64 carry = 0;
+        for (size_t i = 0; i < src.size(); i++)
+        {
+            u64 w = src[i];
+            dst[i + wordShift] ^= (w << subShift) | carry;
+            carry = w >> invShift;
+        }
+        if (src.size() + wordShift < dst.size())
+        {
+            dst[src.size() + wordShift] ^= carry;
+        }
+    }
 }
 
 /**
- * @brief Shifts 254bit polynomial right by 127 bits
+ * @brief Squares polynomial followed with reduction by the \p characteristic
  *
- * @param high Upper 128bit of input
- * @param low Lower 128bit of input
- *
- * @return 128bit polynomial containing remaining 127bits
+ * @tparam period RNG period size in bits
+ * @param a Input polynomial
+ * @param characteristic Polynomial that describes linear transformation
  */
-static vuint128 gf2Shr127(const vuint128 &high, const vuint128 &low)
+template <int period>
+static PolyArray<period> polySquareMod(const PolyArray<period> &a, const PolyArray<period> &characteristic)
 {
-    // Shift high left by 1
-    vuint128 high_shifted = v64x2_shl<1>(high);
-    vuint128 high_carry = v128_shl<8>(v64x2_shr<63>(high));
-    vuint128 high_part = high_shifted | high_carry;
+    // prod = a * a
+    PolyArray<period * 2> prod { };
+    for (size_t i = 0; i < a.size(); i++)
+    {
+        if (a[i] != 0)
+        {
+            v32x4_store(reinterpret_cast<u32 *>(&prod[2 * i]), v128_clmul64(a[i], a[i]));
+        }
+    }
 
-    // Extract bit 127 from low
-    vuint128 low_bit = v64x2_shr<63>(v128_shr<8>(low));
+    // Reduce prod by characteristic
+    for (size_t bit = prod.size() * 64 - 1; bit >= period; bit--)
+    {
+        if (getBit(prod, bit))
+        {
+            prod[bit / 64] &= ~(1ULL << (bit % 64));
+            xorShifted<period>(prod, characteristic, bit - period);
+        }
+    }
 
-    return high_part | low_bit;
-}
+    PolyArray<period> res;
+    std::copy_n(prod.begin(), res.size(), res.begin());
 
-/**
- * @brief Multiples two 128bit polynomials into a 256bit output
- *
- * @param a First polynomial
- * @param b Second polynomial
- * @param prod_high Upper 128bit of output
- * @param prod_low Lower 128bit of output
- */
-static void gf2Clmul128(const vuint128 &a, const vuint128 &b, vuint128 &prod_high, vuint128 &prod_low)
-{
-    // Compute the baseline low and high terms
-    vuint128 p00 = v128_clmul64<0x00>(a, b); // low(a) * low(b)
-    vuint128 p11 = v128_clmul64<0x11>(a, b); // high(a) * high(b)
-
-    // Extract the high halves down into the low position for Karatsuba
-    vuint128 a_high = v128_shr<8>(a);
-    vuint128 b_high = v128_shr<8>(b);
-
-    // XOR the low and high halves together
-    vuint128 a_xor = a ^ a_high;
-    vuint128 b_xor = b ^ b_high;
-
-    // Compute the third multiplication
-    vuint128 p_mid = v128_clmul64<0x00>(a_xor, b_xor);
-
-    // Combine into the true middle term via Karatsuba identity
-    vuint128 mid = p_mid ^ p00 ^ p11;
-
-    // Align middle terms using 8-byte shifts
-    vuint128 mid_low = v128_shl<8>(mid);
-    vuint128 mid_high = v128_shr<8>(mid);
-
-    // Accumulate into the final 256-bit product split registers
-    prod_low = p00 ^ mid_low;
-    prod_high = p11 ^ mid_high;
+    return res;
 }
 
 /**
@@ -112,110 +108,69 @@ static void gf2Clmul128(const vuint128 &a, const vuint128 &b, vuint128 &prod_hig
  * @param characteristic Polynomial that describes linear transformation
  */
 template <int period>
-static void gf2MulMod(vuint128 &a, const vuint128 &characteristic)
+static void polyMultMod(PolyArray<period> &a, const PolyArray<period> &characteristic) noexcept
 {
-    vuint128 carry = v64x2_shr<63>(a);
-    carry = v128_shl<8>(carry);
-
-    vuint128 shifted = v64x2_shl<1>(a);
-    vuint128 a_next = carry | shifted;
-
-    vuint128 mask;
-    if constexpr (period == 128)
+    u64 carry = 0;
+    for (size_t i = 0; i < a.size(); i++)
     {
-        mask = generateReductionMask(a);
+        u64 nextCarry = a[i] >> 63;
+        a[i] = (a[i] << 1) | carry;
+        carry = nextCarry;
+    }
+
+    constexpr size_t topWord = (period - 1) / 64;
+
+    // Check if the x^period bit overflowed
+    bool overflow;
+    if constexpr (period % 64 == 0)
+    {
+        overflow = (carry != 0);
     }
     else
     {
-        mask = generateReductionMask(a_next);
+        constexpr u64 overflowMask = 1ULL << (period % 64);
+        overflow = (a[topWord] & overflowMask) != 0;
     }
 
-    a = a_next ^ (characteristic & mask);
-    if constexpr (period == 127)
+    if (overflow)
     {
-        a = a & MASK;
-    }
-}
-
-/**
- * @brief Squares polynomial followed with reduction by the \p characteristic
- *
- * @tparam period RNG period size in bits
- * @param a Input polynomial
- * @param characteristic Polynomial that describes linear transformation
- * @param inverse Precomputed Barrett Reduction polynomial to approximate division
- */
-template <int period>
-static void gf2SqrMod(vuint128 &a, const vuint128 &characteristic, const vuint128 &mu)
-{
-    vuint128 prod_high, prod_low;
-    gf2Clmul128(a, a, prod_high, prod_low);
-
-    if constexpr (period == 128)
-    {
-        vuint128 q_high, q_low;
-        gf2Clmul128(prod_high, mu, q_high, q_low);
-
-        // Add prod_high back in to account for not having the implicit 128th bit
-        q_high = q_high ^ prod_high;
-
-        vuint128 r_high, r_low;
-        gf2Clmul128(q_high, characteristic, r_high, r_low);
-
-        a = prod_low ^ r_low;
-    }
-    else
-    {
-        // prod >> 127
-        vuint128 val = gf2Shr127(prod_high, prod_low);
-
-        vuint128 q_high, q_low;
-        gf2Clmul128(val, mu, q_high, q_low);
-
-        // q >> 127
-        val = gf2Shr127(q_high, q_low);
-
-        vuint128 r_high, r_low;
-        gf2Clmul128(val, characteristic, r_high, r_low);
-
-        a = prod_low ^ r_low;
-        a = a & MASK;
+        if constexpr (period % 64 != 0)
+        {
+            constexpr u64 keepMask = (1ULL << (period % 64)) - 1;
+            a[topWord] &= keepMask;
+        }
+        for (size_t i = 0; i < a.size(); i++)
+        {
+            a[i] ^= characteristic[i];
+        }
     }
 }
 
 namespace Jump
 {
     template <int period>
-    vuint128 computeJumpPolynomial(const vuint128 &characteristic, const vuint128 &inverse, u32 advances)
+    PolyArray<period> computeJumpPolynomial(u32 advances, const PolyArray<period> &characteristic)
     {
-        static_assert(period == 127 || period == 128, "This function only supports 127/128bit polynomial period sizes");
-
         // We can ignore all leading zeros
         // We can also skip the first 1bit as it will only compute jump to 2
         int start = 31 - std::countl_zero(advances);
-        vuint128 jump(2, 0);
+
+        PolyArray<period> jump { };
+        setBit(jump, 1);
 
         for (int k = start - 1; k >= 0; k--)
         {
-            gf2SqrMod<period>(jump, characteristic, inverse);
+            jump = polySquareMod<period>(jump, characteristic);
             if ((advances >> k) & 1)
             {
-                gf2MulMod<period>(jump, characteristic);
+                polyMultMod<period>(jump, characteristic);
             }
         }
-
         return jump;
     }
 
-    template vuint128 computeJumpPolynomial<127>(const vuint128 &, const vuint128 &, u32);
-    template vuint128 computeJumpPolynomial<128>(const vuint128 &, const vuint128 &, u32);
-
-    gf2::BitPolynomial<u64> computeJumpPolynomial(const u8 *characteristic, int count, u32 advances)
-    {
-        auto vector = gf2::BitVector<u64>::from(characteristic, characteristic + count);
-        gf2::BitPolynomial<u64> poly(vector);
-        gf2::BitPolynomial<u64> jump = poly.reduce_x_to_the(advances);
-
-        return jump;
-    }
+    template PolyArray<127> computeJumpPolynomial<127>(u32, const PolyArray<127> &);
+    template PolyArray<128> computeJumpPolynomial<128>(u32, const PolyArray<128> &);
+    template PolyArray<19937> computeJumpPolynomial<19937>(u32, const PolyArray<19937> &);
+    template PolyArray<19968> computeJumpPolynomial<19968>(u32, const PolyArray<19968> &);
 }

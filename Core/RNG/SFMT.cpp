@@ -21,7 +21,7 @@
 #include <Core/RNG/Jump.hpp>
 #include <cstring>
 
-constexpr u8 POLY[] = {
+constexpr std::array<u64, 312> POLY = {
 #include "SFMTPoly.txt"
 };
 
@@ -138,23 +138,16 @@ void SFMT::jump(u32 advances)
         // Since this is only called by the constructor we need to reset index to 0 so we can shuffle 1 at a time
         index = 0;
 
-        auto jump = Jump::computeJumpPolynomial(POLY, sizeof(POLY), advances >> 1);
-
-        int byteCount = (jump.degree() + 8) / sizeof(u64);
-        const u8 *bytes = reinterpret_cast<const u8 *>(jump.coefficients().store());
+        auto jump = Jump::computeJumpPolynomial<19968>(advances >> 1, POLY);
 
         SFMT temp;
-        for (int i = 0; i < byteCount; i++)
+        for (int i = 0; i < 19968; i++)
         {
-            u8 val = bytes[i];
-            for (int bit = 0; bit < 8; bit++)
+            if ((jump[i / 64] >> (i % 64) & 1))
             {
-                if (val & (1 << bit))
-                {
-                    temp.addState(this);
-                }
-                nextState();
+                temp.addState(this);
             }
+            nextState();
         }
 
         *this = temp;

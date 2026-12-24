@@ -794,61 +794,30 @@ inline vuint128 v128_shr(vuint128 x)
 /**
  * @brief Computes carry-less multiplication of two 64bit numbers
  *
- * @tparam imm8 Determines which 64bit integers are chosen
- * @param x First vector
- * @param y Second vector
+ * @param x First number
+ * @param y Second number
  *
  * @return Computed carry-less multiplication
  */
-template <int imm8>
-inline vuint128 v128_clmul64(vuint128 x, vuint128 y)
+inline vuint128 v128_clmul64(u64 x, u64 y)
 {
-    static_assert(imm8 == 0x00 || imm8 == 0x11 || imm8 == 0x01 || imm8 == 0x10, "Invalid imm8 mask for clmul64");
-
     vuint128 ret;
 #if defined(SIMD_X86)
-    ret.uint128 = _mm_clmulepi64_si128(x.uint128, y.uint128, imm8);
+    ret.uint128 = _mm_clmulepi64_si128(_mm_cvtsi64_si128(static_cast<long long>(x)), _mm_cvtsi64_si128(static_cast<long long>(y)), 0x00);
 #elif defined(SIMD_ARM)
-    uint64x2_t px = vreinterpretq_u64_u32(x.uint128);
-    uint64x2_t py = vreinterpretq_u64_u32(y.uint128);
-    poly64_t x_half, y_half;
-
-    if constexpr (imm8 == 0x00)
-    {
-        x_half = vgetq_lane_u64(px, 0);
-        y_half = vgetq_lane_u64(py, 0);
-    }
-    else if constexpr (imm8 == 0x11)
-    {
-        x_half = vgetq_lane_u64(px, 1);
-        y_half = vgetq_lane_u64(py, 1);
-    }
-    else if constexpr (imm8 == 0x01)
-    {
-        x_half = vgetq_lane_u64(px, 0);
-        y_half = vgetq_lane_u64(py, 1);
-    }
-    else // imm8 == 0x10
-    {
-        x_half = vgetq_lane_u64(px, 1);
-        y_half = vgetq_lane_u64(py, 0);
-    }
-
-    ret.uint128 = vreinterpretq_u32_p128(vmull_p64(x_half, y_half));
+    ret.uint128 = vreinterpretq_u32_p128(vmull_p64(x, y));
 #else
-    u64 a = (imm8 & 0x10) ? x.uint64[1] : x.uint64[0];
-    u64 b = (imm8 & 0x01) ? y.uint64[1] : y.uint64[0];
     u64 res_low = 0;
     u64 res_high = 0;
 
     for (int i = 0; i < 64; ++i)
     {
-        if ((b >> i) & 1)
+        if ((y >> i) & 1)
         {
-            res_low ^= (a << i);
+            res_low ^= (x << i);
             if (i > 0)
             {
-                res_high ^= (a >> (64 - i));
+                res_high ^= (x >> (64 - i));
             }
         }
     }

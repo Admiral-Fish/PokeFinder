@@ -20,8 +20,7 @@
 #include "Xoroshiro.hpp"
 #include <Core/RNG/Jump.hpp>
 
-static const vuint128 polynomial = vuint128(0x095b8f76579aa001, 0x0008828e513b43d5);
-static const vuint128 inverse = vuint128(0x72f817c07cfcaeae, 0x000882ce131d9096);
+constexpr std::array<u64, 2> POLY = { 0x095b8f76579aa001, 0x0008828e513b43d5 };
 
 static inline u64 splitmix(u64 seed)
 {
@@ -67,19 +66,16 @@ void Xoroshiro::jump(u32 advances)
     }
     else
     {
-        auto jump = Jump::computeJumpPolynomial<128>(polynomial, inverse, advances);
+        auto jump = Jump::computeJumpPolynomial<128>(advances, POLY);
 
         vuint128 temp(0);
-        for (int i = 0; i < 2; i++)
+        for (int i = 0; i < 128; i++)
         {
-            for (int j = 0; j < 64; j++)
+            if ((jump[i / 64] >> (i % 64) & 1))
             {
-                if (jump.uint64[i] & (1ULL << j))
-                {
-                    temp = temp ^ state;
-                }
-                next();
+                temp = temp ^ state;
             }
+            next();
         }
 
         state = temp;
