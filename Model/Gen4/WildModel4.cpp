@@ -24,19 +24,20 @@
 #include <QColor>
 #include <QFont>
 
-WildGeneratorModel4::WildGeneratorModel4(QObject *parent) : TableModel(parent), dppt(true), showStats(false)
+WildGeneratorModel4::WildGeneratorModel4(QObject *parent) : TableModel(parent), dppt(false), showStats(false), showStepEncounter(false)
 {
 }
 
 int WildGeneratorModel4::columnCount(const QModelIndex &parent) const
 {
+    int extra = showStepEncounter ? 1 : 0;
     if (dppt)
     {
-        return 20;
+        return 20 + extra;
     }
     else
     {
-        return 21;
+        return 21 + extra;
     }
 }
 
@@ -78,38 +79,40 @@ QVariant WildGeneratorModel4::data(const QModelIndex &index, int role) const
         case 3:
             return QString::fromStdString(Utilities4::getChatot(state.getChatot()));
         case 4:
-            return QString::fromStdString(Translator::getItem(state.getItem()));
+            return state.getMovements();
         case 5:
+            return QString::fromStdString(Translator::getItem(state.getItem()));
+        case 6:
             return QString("%1: %2")
                 .arg(state.getEncounterSlot())
                 .arg(QString::fromStdString(Translator::getSpecie(state.getSpecie(), state.getForm())));
-        case 6:
-            return state.getLevel();
         case 7:
-            return QString::number(state.getPID(), 16).toUpper().rightJustified(8, '0');
+            return state.getLevel();
         case 8:
+            return QString::number(state.getPID(), 16).toUpper().rightJustified(8, '0');
+        case 9:
         {
             u8 shiny = state.getShiny();
             return shiny == 2 ? tr("Square") : shiny == 1 ? tr("Star") : tr("No");
         }
-        case 9:
-            return QString::fromStdString(Translator::getNature(state.getNature()));
         case 10:
-            return QString("%1: %2").arg(state.getAbility()).arg(QString::fromStdString(Translator::getAbility(state.getAbilityIndex())));
+            return QString::fromStdString(Translator::getNature(state.getNature()));
         case 11:
+            return QString("%1: %2").arg(state.getAbility()).arg(QString::fromStdString(Translator::getAbility(state.getAbilityIndex())));
         case 12:
         case 13:
         case 14:
         case 15:
         case 16:
-            return showStats ? state.getStat(column - 11) : state.getIV(column - 11);
         case 17:
-            return QString::fromStdString(Translator::getHiddenPower(state.getHiddenPower()));
+            return showStats ? state.getStat(column - 12) : state.getIV(column - 12);
         case 18:
-            return state.getHiddenPowerStrength();
+            return QString::fromStdString(Translator::getHiddenPower(state.getHiddenPower()));
         case 19:
-            return QString::fromStdString(Translator::getGender(state.getGender()));
+            return state.getHiddenPowerStrength();
         case 20:
+            return QString::fromStdString(Translator::getGender(state.getGender()));
+        case 21:
             return QString::fromStdString(Translator::getCharacteristic(state.getCharacteristic(), CharacteristicGeneration::Gen4));
         }
     }
@@ -132,7 +135,7 @@ void WildGeneratorModel4::setGame(Game version)
     if (dppt != flag)
     {
         beginResetModel();
-        dppt = (version & Game::DPPt) != Game::None;
+        dppt = flag;
         endResetModel();
     }
 }
@@ -144,25 +147,34 @@ void WildGeneratorModel4::setShowStats(bool flag)
     emit dataChanged(index(0, hp), index(rowCount() - 1, hp + 5), { Qt::DisplayRole });
 }
 
+void WildGeneratorModel4::setShowStepEncounter(bool flag)
+{
+    if (showStepEncounter != flag)
+    {
+        beginResetModel();
+        showStepEncounter = flag;
+        endResetModel();
+    }
+}
+
 int WildGeneratorModel4::getColumn(int column) const
 {
     if (dppt)
     {
-        return column > 1 ? column + 1 : column;
+        column = column > 1 ? column + 1 : column;
     }
-    else
-    {
-        return column;
-    }
+
+    return (!showStepEncounter && column >= 4) ? column + 1 : column;
 }
 
-WildSearcherModel4::WildSearcherModel4(QObject *parent) : TableModel(parent), showStats(false)
+WildSearcherModel4::WildSearcherModel4(QObject *parent) :
+    TableModel(parent), dppt(false), showStats(false), showStepEncounter(false), showStepMovement(true)
 {
 }
 
 int WildSearcherModel4::columnCount(const QModelIndex &parent) const
 {
-    return 21;
+    return showStepEncounter ? showStepMovement ? 24 : 23 : 21;
 }
 
 QVariant WildSearcherModel4::data(const QModelIndex &index, int role) const
@@ -170,7 +182,7 @@ QVariant WildSearcherModel4::data(const QModelIndex &index, int role) const
     if (role == Qt::DisplayRole)
     {
         const auto &state = model[index.row()];
-        int column = index.column();
+        int column = getColumn(index.column());
         switch (column)
         {
         case 0:
@@ -182,38 +194,86 @@ QVariant WildSearcherModel4::data(const QModelIndex &index, int role) const
         case 3:
             return state.getAdvances();
         case 4:
-            return QString::fromStdString(Translator::getItem(state.getItem()));
+            return static_cast<int>(state.getMovements());
         case 5:
+            switch (state.getMovement())
+            {
+            case 1:
+                return tr("Running");
+            case 2:
+                return tr("Biking");
+            case 3:
+                return dppt ? tr("Walking / Running in Long Grass") : tr("Walking in Long Grass");
+            case 4:
+                return tr("Running in Long Grass");
+            case 5:
+                return tr("Surfing");
+            case 0:
+            default:
+                return dppt ? tr("Walking / Running") : tr("Walking");
+            }
+        case 6:
+            switch (state.getStepModifier())
+            {
+            case 1:
+                return tr("White Flute");
+            case 2:
+                return tr("Pokemon March");
+            case 3:
+                return tr("White Flute") + QString(" & ") + tr("Pokemon March");
+            case 4:
+                return tr("Pokemon Lullaby");
+            case 5:
+                return tr("White Flute") + QString(" & ") + tr("Pokemon Lullaby");
+            case 6:
+                return tr("Pokemon March") + QString(" / ") + tr("Lullaby");
+            case 7:
+                return tr("White Flute") + QString(" & ") + tr("Pokemon March") + QString(" / ") + tr("Lullaby");
+            case 8:
+                return tr("Date Modifier 5%");
+            case 9:
+                return tr("White Flute") + QString(" & ") + tr("Date Modifier 5%");
+            case 10:
+                return tr("Date Modifier 10%");
+            case 11:
+                return tr("White Flute") + QString(" & ") + tr("Date Modifier 10%");
+            case 0:
+            default:
+                return QString("-");
+            }
+        case 7:
+            return QString::fromStdString(Translator::getItem(state.getItem()));
+        case 8:
             return QString("%1: %2")
                 .arg(state.getEncounterSlot())
                 .arg(QString::fromStdString(Translator::getSpecie(state.getSpecie(), state.getForm())));
-        case 6:
+        case 9:
             return state.getLevel();
-        case 7:
+        case 10:
             return QString::number(state.getPID(), 16).toUpper().rightJustified(8, '0');
-        case 8:
+        case 11:
         {
             u8 shiny = state.getShiny();
             return shiny == 2 ? tr("Square") : shiny == 1 ? tr("Star") : tr("No");
         }
-        case 9:
-            return QString::fromStdString(Translator::getNature(state.getNature()));
-        case 10:
-            return QString("%1: %2").arg(state.getAbility()).arg(QString::fromStdString(Translator::getAbility(state.getAbilityIndex())));
-        case 11:
         case 12:
+            return QString::fromStdString(Translator::getNature(state.getNature()));
         case 13:
+            return QString("%1: %2").arg(state.getAbility()).arg(QString::fromStdString(Translator::getAbility(state.getAbilityIndex())));
         case 14:
         case 15:
         case 16:
-            return showStats ? state.getStat(column - 11) : state.getIV(column - 11);
         case 17:
-            return QString::fromStdString(Translator::getHiddenPower(state.getHiddenPower()));
         case 18:
-            return state.getHiddenPowerStrength();
         case 19:
-            return QString::fromStdString(Translator::getGender(state.getGender()));
+            return showStats ? state.getStat(column - 14) : state.getIV(column - 14);
         case 20:
+            return QString::fromStdString(Translator::getHiddenPower(state.getHiddenPower()));
+        case 21:
+            return state.getHiddenPowerStrength();
+        case 22:
+            return QString::fromStdString(Translator::getGender(state.getGender()));
+        case 23:
             return QString::fromStdString(Translator::getCharacteristic(state.getCharacteristic(), CharacteristicGeneration::Gen4));
         }
     }
@@ -224,13 +284,50 @@ QVariant WildSearcherModel4::headerData(int section, Qt::Orientation orientation
 {
     if (role == Qt::DisplayRole && orientation == Qt::Horizontal)
     {
+        section = getColumn(section);
         return header[section];
     }
     return QVariant();
 }
 
+void WildSearcherModel4::setGame(Game version)
+{
+    beginResetModel();
+    dppt = (version & Game::DPPt) != Game::None;
+    endResetModel();
+}
+
 void WildSearcherModel4::setShowStats(bool flag)
 {
     showStats = flag;
-    emit dataChanged(index(0, 11), index(rowCount() - 1, 16), { Qt::DisplayRole });
+    int hp = getColumn(11); // Base column of HP without any extra data being shown
+    emit dataChanged(index(0, hp), index(rowCount() - 1, hp + 5), { Qt::DisplayRole });
+}
+
+void WildSearcherModel4::setShowStepEncounter(bool flag)
+{
+    beginResetModel();
+    showStepEncounter = flag;
+    endResetModel();
+}
+
+void WildSearcherModel4::setShowStepMovement(bool flag)
+{
+    beginResetModel();
+    showStepMovement = flag;
+    endResetModel();
+}
+
+int WildSearcherModel4::getColumn(int column) const
+{
+    if (!showStepEncounter && column >= 4)
+    {
+        return column + 3;
+    }
+    else if (showStepEncounter && !showStepMovement && column >= 5)
+    {
+        return column + 1;
+    }
+
+    return column;
 }

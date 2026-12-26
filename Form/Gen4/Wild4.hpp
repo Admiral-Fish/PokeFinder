@@ -20,6 +20,7 @@
 #ifndef WILD4_HPP
 #define WILD4_HPP
 
+#include <Core/Global.hpp>
 #include <QWidget>
 
 class EncounterArea4;
@@ -83,6 +84,23 @@ private:
      * @brief Update searcher encounter tables
      */
     void updateEncounterSearcher();
+
+    /**
+     * @brief Updates the generator movement options based on the selected encounter/location
+     */
+    void updateGeneratorMovementOptions();
+
+    /**
+     * @brief Updates the HGSS searcher step encounter option popup
+     */
+    void updateSearcherStepOptions();
+
+    /**
+     * @brief Gets the enabled HGSS searcher step options
+     *
+     * @return Enabled step option bitmask
+     */
+    u16 getSearcherStepOptions() const;
 
 private slots:
     /**

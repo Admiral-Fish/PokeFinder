@@ -31,16 +31,46 @@
 #include <Core/Parents/ProfileLoader.hpp>
 #include <Core/Util/Nature.hpp>
 #include <Core/Util/Translator.hpp>
+#include <Form/Controls/CheckList.hpp>
 #include <Form/Controls/Controls.hpp>
+#include <Form/Controls/Filter.hpp>
 #include <Form/Gen4/Profile/ProfileManager4.hpp>
 #include <Form/Gen4/Tools/SeedToTime4.hpp>
 #include <Form/Util/AdvanceFinder.hpp>
 #include <Model/Gen4/WildModel4.hpp>
 #include <Model/SortFilterProxyModel.hpp>
+#include <QAbstractItemView>
 #include <QAction>
+#include <QGridLayout>
+#include <QLineEdit>
 #include <QMessageBox>
 #include <QSettings>
 #include <QTimer>
+#include <algorithm>
+
+enum Gen4Movement : u8
+{
+    Walking,
+    Running,
+    Biking,
+    WalkingLongGrass,
+    RunningLongGrass,
+    Surfing
+};
+
+enum HGSSSearcherStepOption : u16
+{
+    StepWhiteFlute = 1 << 0,
+    StepPokemonMarch = 1 << 1,
+    StepWalking = 1 << 2,
+    StepBiking = 1 << 3,
+    StepRunning = 1 << 4,
+    StepWalkingLongGrass = 1 << 5,
+    StepRunningLongGrass = 1 << 6,
+    StepPokemonLullaby = 1 << 7,
+    StepDateModifier5 = 1 << 8,
+    StepDateModifier10 = 1 << 9
+};
 
 static const QString settingPrefix = QStringLiteral("wild4");
 
@@ -54,6 +84,19 @@ Wild4::Wild4(QWidget *parent) : QWidget(parent), ui(new Ui::Wild4)
     generatorModel = new WildGeneratorModel4(ui->tableViewGenerator);
     searcherModel = new WildSearcherModel4(ui->tableViewSearcher);
     proxyModel = new SortFilterProxyModel(ui->tableViewSearcher, searcherModel);
+
+    ui->checkBoxGeneratorStepEncounter->setVisible(false);
+    ui->checkBoxGeneratorWhiteFlute->setVisible(false);
+    ui->checkBoxGeneratorWhiteFlute->setEnabled(false);
+    ui->labelGeneratorMovement->setVisible(false);
+    ui->labelGeneratorMovement->setEnabled(false);
+    ui->comboBoxGeneratorMovement->setVisible(false);
+    ui->comboBoxGeneratorMovement->setEnabled(false);
+    ui->labelGeneratorDateModifier->setVisible(false);
+    ui->labelGeneratorDateModifier->setEnabled(false);
+    ui->comboBoxGeneratorDateModifier->setVisible(false);
+    ui->comboBoxGeneratorDateModifier->setEnabled(false);
+    ui->checkBoxSearcherStepEncounter->setVisible(false);
 
     ui->tableViewGenerator->setModel(generatorModel);
     ui->tableViewSearcher->setModel(proxyModel);
@@ -130,6 +173,7 @@ Wild4::Wild4(QWidget *parent) : QWidget(parent), ui(new Ui::Wild4)
     ui->comboBoxSearcherLocation->enableAutoComplete();
 
     ui->comboBoxGeneratorHappiness->setup({ 0, 20, 30, 40, 50 });
+    ui->comboBoxGeneratorDateModifier->setup({ -10, -5, 0, 5, 10 });
     ui->comboBoxSearcherHappiness->setup({ 0, 20, 30, 40, 50 });
 
     auto *seedToTime = new QAction(tr("Generate times for seed"), ui->tableViewSearcher);
@@ -207,6 +251,20 @@ Wild4::Wild4(QWidget *parent) : QWidget(parent), ui(new Ui::Wild4)
     connect(ui->checkBoxSearcherFeebasTile, &QCheckBox::checkStateChanged, this, &Wild4::searcherFeebasTileStateChanged);
     connect(ui->checkBoxGeneratorPokeRadar, &QCheckBox::checkStateChanged, this, &Wild4::generatorPokeRadarStateChanged);
     connect(ui->checkBoxSearcherPokeRadar, &QCheckBox::checkStateChanged, this, &Wild4::searcherPokeRadarStateChanged);
+    connect(ui->checkBoxGeneratorStepEncounter, &QCheckBox::checkStateChanged, this, [=](Qt::CheckState state) {
+        ui->checkBoxGeneratorWhiteFlute->setEnabled(state == Qt::Checked);
+        ui->labelGeneratorMovement->setEnabled(state == Qt::Checked);
+        ui->comboBoxGeneratorMovement->setEnabled(state == Qt::Checked);
+        ui->labelGeneratorDateModifier->setEnabled(state == Qt::Checked);
+        ui->comboBoxGeneratorDateModifier->setEnabled(state == Qt::Checked);
+        if (state != Qt::Checked)
+        {
+            ui->checkBoxGeneratorWhiteFlute->setChecked(false);
+        }
+    });
+    connect(ui->checkBoxSearcherStepEncounter, &QCheckBox::checkStateChanged, this, [=](Qt::CheckState state) {
+        ui->checkListSearcherStepOptions->setEnabled(state == Qt::Checked && ui->checkListSearcherStepOptions->isVisible());
+    });
     connect(ui->spinBoxGeneratorPlainsBlock, &QSpinBox::valueChanged, this, &Wild4::generatorEncounterUpdate);
     connect(ui->spinBoxGeneratorForestBlock, &QSpinBox::valueChanged, this, &Wild4::generatorEncounterUpdate);
     connect(ui->spinBoxGeneratorPeakBlock, &QSpinBox::valueChanged, this, &Wild4::generatorEncounterUpdate);
@@ -285,7 +343,9 @@ void Wild4::updateEncounterGenerator()
     }
     else
     {
-        settings.hgss.radio = ui->checkBoxGeneratorRadio->isChecked() ? ui->comboBoxGeneratorRadio->currentIndex() + 1 : 0;
+        settings.hgss.radio = ui->checkBoxGeneratorRadio->isChecked() && ui->comboBoxGeneratorRadio->currentIndex() < 3
+            ? ui->comboBoxGeneratorRadio->currentIndex() + 1
+            : 0;
         settings.hgss.blocks
             = { 0, static_cast<u8>(ui->spinBoxGeneratorPlainsBlock->value()), static_cast<u8>(ui->spinBoxGeneratorForestBlock->value()),
                 static_cast<u8>(ui->spinBoxGeneratorPeakBlock->value()), static_cast<u8>(ui->spinBoxGeneratorWaterBlock->value()) };
@@ -315,7 +375,9 @@ void Wild4::updateEncounterSearcher()
     }
     else
     {
-        settings.hgss.radio = ui->checkBoxSearcherRadio->isChecked() ? ui->comboBoxSearcherRadio->currentIndex() + 1 : 0;
+        settings.hgss.radio = ui->checkBoxSearcherRadio->isChecked() && ui->comboBoxSearcherRadio->currentIndex() < 3
+            ? ui->comboBoxSearcherRadio->currentIndex() + 1
+            : 0;
         settings.hgss.blocks
             = { 0, static_cast<u8>(ui->spinBoxSearcherPlainsBlock->value()), static_cast<u8>(ui->spinBoxSearcherForestBlock->value()),
                 static_cast<u8>(ui->spinBoxSearcherPeakBlock->value()), static_cast<u8>(ui->spinBoxSearcherWaterBlock->value()) };
@@ -324,6 +386,126 @@ void Wild4::updateEncounterSearcher()
     settings.swarm = ui->checkBoxSearcherSwarm->isChecked();
 
     encounterSearcher = Encounters4::getEncounters(encounter, settings, currentProfile);
+}
+
+void Wild4::updateGeneratorMovementOptions()
+{
+    auto &area = encounterGenerator[ui->comboBoxGeneratorLocation->currentIndex()];
+    u8 current = ui->comboBoxGeneratorMovement->count() == 0 ? Walking : ui->comboBoxGeneratorMovement->getCurrentUChar();
+    auto encounter = ui->comboBoxGeneratorEncounter->getEnum<Encounter>();
+    bool hgss = (currentProfile->getVersion() & Game::HGSS) != Game::None;
+
+    ui->comboBoxGeneratorMovement->clear();
+    if (encounter == Encounter::Surfing)
+    {
+        ui->comboBoxGeneratorMovement->addItem(tr("Surfing"), Surfing);
+    }
+    else if (area.bikeOnlyLocation(currentProfile->getVersion()))
+    {
+        ui->comboBoxGeneratorMovement->addItem(tr("Biking"), Biking);
+    }
+    else
+    {
+        ui->comboBoxGeneratorMovement->addItem(hgss ? tr("Walking") : tr("Walking / Running"), Walking);
+        if (hgss)
+        {
+            ui->comboBoxGeneratorMovement->addItem(tr("Running"), Running);
+        }
+        if (!area.bikeRestrictedLocation(currentProfile->getVersion()))
+        {
+            ui->comboBoxGeneratorMovement->addItem(tr("Biking"), Biking);
+        }
+        if (area.longGrass(currentProfile->getVersion()))
+        {
+            ui->comboBoxGeneratorMovement->addItem(hgss ? tr("Walking in Long Grass") : tr("Walking / Running in Long Grass"),
+                                                   WalkingLongGrass);
+            if (hgss)
+            {
+                ui->comboBoxGeneratorMovement->addItem(tr("Running in Long Grass"), RunningLongGrass);
+            }
+        }
+    }
+
+    if (!hgss && current == Running)
+    {
+        current = Walking;
+    }
+    else if (!hgss && current == RunningLongGrass)
+    {
+        current = WalkingLongGrass;
+    }
+    int index = ui->comboBoxGeneratorMovement->findData(current);
+    ui->comboBoxGeneratorMovement->setCurrentIndex(index == -1 ? 0 : index);
+}
+
+void Wild4::updateSearcherStepOptions()
+{
+    auto &area = encounterSearcher[ui->comboBoxSearcherLocation->currentIndex()];
+    auto encounter = ui->comboBoxSearcherEncounter->getEnum<Encounter>();
+    bool hgss = (currentProfile->getVersion() & Game::HGSS) != Game::None;
+    bool surf = encounter == Encounter::Surfing;
+    bool bug = encounter == Encounter::BugCatchingContest;
+    bool bikeOnly = area.bikeOnlyLocation(currentProfile->getVersion());
+    bool bikeRestricted = area.bikeRestrictedLocation(currentProfile->getVersion());
+    bool longGrass = area.longGrass(currentProfile->getVersion());
+
+    ui->checkListSearcherStepOptions->clear();
+    if (!bug)
+    {
+        ui->checkListSearcherStepOptions->addItem(tr("White Flute"), StepWhiteFlute);
+    }
+    if (hgss)
+    {
+        ui->checkListSearcherStepOptions->addItem(tr("Pokemon March"), StepPokemonMarch);
+        ui->checkListSearcherStepOptions->addItem(tr("Pokemon Lullaby"), StepPokemonLullaby);
+    }
+    else
+    {
+        ui->checkListSearcherStepOptions->addItem(tr("Date Modifier 5%"), StepDateModifier5);
+        ui->checkListSearcherStepOptions->addItem(tr("Date Modifier 10%"), StepDateModifier10);
+    }
+    if (!surf && (bikeOnly || !bikeRestricted))
+    {
+        ui->checkListSearcherStepOptions->addItem(tr("Biking"), StepBiking);
+    }
+    if (!surf && !bikeOnly && longGrass)
+    {
+        ui->checkListSearcherStepOptions->addItem(hgss ? tr("Walking in Long Grass") : tr("Walking / Running in Long Grass"),
+                                                  StepWalkingLongGrass);
+    }
+    if (hgss && !surf && !bikeOnly && longGrass)
+    {
+        ui->checkListSearcherStepOptions->addItem(tr("Running in Long Grass"), StepRunningLongGrass);
+    }
+}
+
+u16 Wild4::getSearcherStepOptions() const
+{
+    u16 options = 0;
+    for (u16 data : ui->checkListSearcherStepOptions->getCheckedData())
+    {
+        options |= data;
+    }
+
+    auto &area = encounterSearcher[ui->comboBoxSearcherLocation->currentIndex()];
+    auto encounter = ui->comboBoxSearcherEncounter->getEnum<Encounter>();
+    bool hgss = (currentProfile->getVersion() & Game::HGSS) != Game::None;
+    bool surf = encounter == Encounter::Surfing;
+    bool bikeOnly = area.bikeOnlyLocation(currentProfile->getVersion());
+    if (surf)
+    {
+        options |= StepWalking;
+    }
+    else if (!bikeOnly)
+    {
+        options |= StepWalking;
+        if (hgss)
+        {
+            options |= StepRunning;
+        }
+    }
+
+    return options;
 }
 
 void Wild4::generate()
@@ -382,6 +564,7 @@ void Wild4::generate()
 
     generatorModel->clearModel();
     generatorModel->setGame(currentProfile->getVersion());
+    generatorModel->setShowStepEncounter(ui->checkBoxGeneratorStepEncounter->isChecked());
 
     u32 seed = ui->textBoxGeneratorSeed->getUInt();
     u32 initialAdvances = ui->textBoxGeneratorInitialAdvances->getUInt();
@@ -392,9 +575,16 @@ void Wild4::generate()
     bool chained = ui->checkBoxGeneratorPokeRadarShiny->isChecked();
     bool unownRadio = ui->checkBoxGeneratorRadio->isChecked() && ui->comboBoxGeneratorRadio->currentIndex() == 2;
     u8 happiness = ui->comboBoxGeneratorHappiness->getCurrentUChar();
+    bool searchStepEncounter = ui->checkBoxGeneratorStepEncounter->isChecked();
+    bool whiteFlute = ui->checkBoxGeneratorWhiteFlute->isChecked();
+    u8 movement = ui->comboBoxGeneratorMovement->getCurrentUChar();
+    bool fastMovement = movement == Biking || movement == WalkingLongGrass || movement == RunningLongGrass;
+    s8 dateModifier = static_cast<s8>(ui->comboBoxGeneratorDateModifier->getCurrentInt());
+    u8 radio = ui->checkBoxGeneratorRadio->isChecked() ? ui->comboBoxGeneratorRadio->currentIndex() + 1 : 0;
 
     auto filter = ui->filterGenerator->getFilter<WildStateFilter, true>();
     WildGenerator4 generator(initialAdvances, maxAdvances, offset, method, lead, feebasTile, chained, unownRadio, happiness,
+                             searchStepEncounter, whiteFlute, fastMovement, dateModifier, movement, radio,
                              encounterGenerator[ui->comboBoxGeneratorLocation->currentIndex()], *currentProfile, filter);
 
     auto states = generator.generate(seed, fixedSlot);
@@ -412,6 +602,7 @@ void Wild4::generatorEncounterIndexChanged(int index)
         bool fish = isAnyOf(encounter, Encounter::OldRod, Encounter::GoodRod, Encounter::SuperRod);
         bool grass = encounter == Encounter::Grass;
         bool hgss = (currentProfile->getVersion() & Game::HGSS) != Game::None;
+        bool stepEncounter = isAnyOf(encounter, Encounter::Grass, Encounter::Surfing, Encounter::BugCatchingContest);
         bool swarm = isAnyOf(encounter, Encounter::Grass, Encounter::Surfing, Encounter::OldRod, Encounter::GoodRod, Encounter::SuperRod);
         bool honey = encounter == Encounter::HoneyTree;
 
@@ -432,8 +623,8 @@ void Wild4::generatorEncounterIndexChanged(int index)
             ui->checkBoxGeneratorPokeRadarShiny->setChecked(false);
         }
 
-        ui->checkBoxGeneratorRadio->setVisible(hgss && grass);
-        ui->comboBoxGeneratorRadio->setVisible(hgss && grass);
+        ui->checkBoxGeneratorRadio->setVisible(hgss && stepEncounter);
+        ui->comboBoxGeneratorRadio->setVisible(hgss && stepEncounter);
         if (!ui->checkBoxGeneratorRadio->isVisible())
         {
             ui->checkBoxGeneratorRadio->setChecked(false);
@@ -445,12 +636,39 @@ void Wild4::generatorEncounterIndexChanged(int index)
             ui->checkBoxGeneratorSwarm->setChecked(false);
         }
 
+        ui->checkBoxGeneratorStepEncounter->setVisible(stepEncounter);
+        ui->checkBoxGeneratorWhiteFlute->setVisible(stepEncounter);
+        ui->checkBoxGeneratorWhiteFlute->setEnabled(ui->checkBoxGeneratorStepEncounter->isChecked());
+        ui->labelGeneratorMovement->setVisible(stepEncounter && encounter != Encounter::Surfing);
+        ui->comboBoxGeneratorMovement->setVisible(stepEncounter && encounter != Encounter::Surfing);
+        ui->labelGeneratorMovement->setEnabled(ui->checkBoxGeneratorStepEncounter->isChecked() && ui->labelGeneratorMovement->isVisible());
+        ui->comboBoxGeneratorMovement->setEnabled(ui->checkBoxGeneratorStepEncounter->isChecked()
+                                                  && ui->comboBoxGeneratorMovement->isVisible());
+        ui->labelGeneratorDateModifier->setVisible(!hgss && stepEncounter);
+        ui->comboBoxGeneratorDateModifier->setVisible(!hgss && stepEncounter);
+        ui->labelGeneratorDateModifier->setEnabled(ui->checkBoxGeneratorStepEncounter->isChecked()
+                                                   && ui->labelGeneratorDateModifier->isVisible());
+        ui->comboBoxGeneratorDateModifier->setEnabled(ui->checkBoxGeneratorStepEncounter->isChecked()
+                                                      && ui->comboBoxGeneratorDateModifier->isVisible());
+        if (!ui->checkBoxGeneratorStepEncounter->isVisible())
+        {
+            ui->checkBoxGeneratorStepEncounter->setChecked(false);
+            ui->checkBoxGeneratorWhiteFlute->setChecked(false);
+            ui->checkBoxGeneratorWhiteFlute->setEnabled(false);
+            ui->labelGeneratorMovement->setEnabled(false);
+            ui->comboBoxGeneratorMovement->setEnabled(false);
+            ui->labelGeneratorDateModifier->setEnabled(false);
+            ui->comboBoxGeneratorDateModifier->setEnabled(false);
+        }
+
         ui->labelGeneratorTime->setVisible((!hgss && grass) || hgss);
         ui->comboBoxGeneratorTime->setVisible((!hgss && grass) || hgss);
 
         ui->comboMenuGeneratorLead->hideAction(toInt(Lead::MagnetPull), bug || honey);
         ui->comboMenuGeneratorLead->hideAction(toInt(Lead::Static), bug || honey);
         ui->comboMenuGeneratorLead->hideAction(toInt(Lead::Pressure), bug); // Also handles Hustle and Vital Spirit
+        ui->comboMenuGeneratorLead->hideAction(toInt(Lead::StickyHold),
+                                               !fish && encounter != Encounter::RockSmash); // Also handles Suction Cups
 
         updateEncounterGenerator();
 
@@ -458,7 +676,7 @@ void Wild4::generatorEncounterIndexChanged(int index)
         std::ranges::transform(encounterGenerator, std::back_inserter(locs), [](const EncounterArea4 &area) { return area.getLocation(); });
 
         ui->comboBoxGeneratorLocation->clear();
-        ui->comboBoxGeneratorLocation->addItems(Translator::getLocations(locs, currentProfile->getVersion()), locs);
+        ui->comboBoxGeneratorLocation->addItems(Translator::getLocations(locs, currentProfile->getVersion()), locs, !bug);
         ui->comboBoxGeneratorLocation->setCurrentIndexByData(currentLocation);
     }
 }
@@ -487,6 +705,9 @@ void Wild4::generatorLocationIndexChanged(int index)
         bool safari = area.safariZone(currentProfile->getVersion());
         bool trophyGarden = area.trophyGarden(currentProfile->getVersion());
         auto encounter = ui->comboBoxGeneratorEncounter->getEnum<Encounter>();
+
+        updateGeneratorMovementOptions();
+        ui->comboBoxGeneratorMovement->setCurrentIndex(0);
 
         ui->filterGenerator->setEncounterSlots(area.getCount());
 
@@ -712,6 +933,9 @@ void Wild4::search()
     }
 
     searcherModel->clearModel();
+    searcherModel->setGame(currentProfile->getVersion());
+    searcherModel->setShowStepEncounter(ui->checkBoxSearcherStepEncounter->isChecked());
+    searcherModel->setShowStepMovement(encounter != Encounter::Surfing);
 
     ui->pushButtonSearch->setEnabled(false);
     ui->pushButtonCancel->setEnabled(true);
@@ -725,10 +949,12 @@ void Wild4::search()
     bool shiny = ui->checkBoxSearcherPokeRadarShiny->isChecked();
     bool unownRadio = ui->checkBoxSearcherRadio->isChecked() && ui->comboBoxSearcherRadio->currentIndex() == 2;
     u8 happiness = ui->comboBoxSearcherHappiness->getCurrentUChar();
+    bool searchStepEncounter = ui->checkBoxSearcherStepEncounter->isChecked();
+    u16 stepOptions = searchStepEncounter ? getSearcherStepOptions() : 0;
 
     auto filter = ui->filterSearcher->getFilter<WildStateFilter, true>();
-    auto *searcher = new WildSearcher4(minAdvance, maxAdvance, minDelay, maxDelay, method, lead, feebas, shiny, unownRadio, happiness, area,
-                                       *currentProfile, filter);
+    auto *searcher = new WildSearcher4(minAdvance, maxAdvance, minDelay, maxDelay, method, lead, feebas, shiny, unownRadio, happiness,
+                                       searchStepEncounter, stepOptions, area, *currentProfile, filter);
 
     int maxProgress = 1;
     for (u8 i = 0; i < 6; i++)
@@ -776,6 +1002,7 @@ void Wild4::searcherEncounterIndexChanged(int index)
         bool fish = isAnyOf(encounter, Encounter::OldRod, Encounter::GoodRod, Encounter::SuperRod);
         bool grass = encounter == Encounter::Grass;
         bool hgss = (currentProfile->getVersion() & Game::HGSS) != Game::None;
+        bool stepEncounter = isAnyOf(encounter, Encounter::Grass, Encounter::Surfing, Encounter::BugCatchingContest);
         bool swarm = isAnyOf(encounter, Encounter::Grass, Encounter::Surfing, Encounter::OldRod, Encounter::GoodRod, Encounter::SuperRod);
         bool honey = encounter == Encounter::HoneyTree;
 
@@ -796,8 +1023,8 @@ void Wild4::searcherEncounterIndexChanged(int index)
             ui->checkBoxSearcherPokeRadarShiny->setChecked(false);
         }
 
-        ui->checkBoxSearcherRadio->setVisible(hgss && grass);
-        ui->comboBoxSearcherRadio->setVisible(hgss && grass);
+        ui->checkBoxSearcherRadio->setVisible(hgss && stepEncounter);
+        ui->comboBoxSearcherRadio->setVisible(hgss && stepEncounter);
         if (!ui->checkBoxSearcherRadio->isVisible())
         {
             ui->checkBoxSearcherRadio->setChecked(false);
@@ -812,9 +1039,20 @@ void Wild4::searcherEncounterIndexChanged(int index)
         ui->labelSearcherTime->setVisible((!hgss && grass) || hgss);
         ui->comboBoxSearcherTime->setVisible((!hgss && grass) || hgss);
 
+        ui->checkBoxSearcherStepEncounter->setVisible(stepEncounter);
+        ui->checkListSearcherStepOptions->setVisible(stepEncounter);
+        ui->checkListSearcherStepOptions->setEnabled(ui->checkBoxSearcherStepEncounter->isChecked()
+                                                     && ui->checkListSearcherStepOptions->isVisible());
+        if (!ui->checkBoxSearcherStepEncounter->isVisible())
+        {
+            ui->checkBoxSearcherStepEncounter->setChecked(false);
+        }
+
         ui->comboMenuSearcherLead->hideAction(toInt(Lead::MagnetPull), bug || honey);
         ui->comboMenuSearcherLead->hideAction(toInt(Lead::Static), bug || honey);
         ui->comboMenuSearcherLead->hideAction(toInt(Lead::Pressure), bug); // Also handles Hustle and Vital Spirit
+        ui->comboMenuSearcherLead->hideAction(toInt(Lead::StickyHold),
+                                              !fish && encounter != Encounter::RockSmash); // Also handles Suction Cups
 
         updateEncounterSearcher();
 
@@ -822,8 +1060,9 @@ void Wild4::searcherEncounterIndexChanged(int index)
         std::ranges::transform(encounterSearcher, std::back_inserter(locs), [](const EncounterArea4 &area) { return area.getLocation(); });
 
         ui->comboBoxSearcherLocation->clear();
-        ui->comboBoxSearcherLocation->addItems(Translator::getLocations(locs, currentProfile->getVersion()), locs);
+        ui->comboBoxSearcherLocation->addItems(Translator::getLocations(locs, currentProfile->getVersion()), locs, !bug);
         ui->comboBoxSearcherLocation->setCurrentIndexByData(currentLocation);
+        updateSearcherStepOptions();
     }
 }
 
@@ -851,6 +1090,8 @@ void Wild4::searcherLocationIndexChanged(int index)
         bool safari = area.safariZone(currentProfile->getVersion());
         bool trophyGarden = area.trophyGarden(currentProfile->getVersion());
         auto encounter = ui->comboBoxSearcherEncounter->getEnum<Encounter>();
+
+        updateSearcherStepOptions();
 
         ui->filterSearcher->setEncounterSlots(area.getCount());
 
@@ -1011,7 +1252,7 @@ void Wild4::transferSettings(int index)
         ui->comboBoxSearcherRadio->setCurrentIndex(ui->comboBoxGeneratorRadio->currentIndex());
 
         ui->checkBoxSearcherSwarm->setCheckState(ui->checkBoxGeneratorSwarm->checkState());
-
+        ui->checkBoxSearcherStepEncounter->setCheckState(ui->checkBoxGeneratorStepEncounter->checkState());
         ui->checkBoxSearcherReplacement->setCheckState(ui->checkBoxGeneratorReplacement->checkState());
         ui->comboBoxSearcherReplacement0->setCurrentIndex(ui->comboBoxGeneratorReplacement0->currentIndex());
         ui->comboBoxSearcherReplacement1->setCurrentIndex(ui->comboBoxGeneratorReplacement1->currentIndex());
@@ -1040,7 +1281,7 @@ void Wild4::transferSettings(int index)
         ui->comboBoxGeneratorRadio->setCurrentIndex(ui->comboBoxSearcherRadio->currentIndex());
 
         ui->checkBoxGeneratorSwarm->setCheckState(ui->checkBoxSearcherSwarm->checkState());
-
+        ui->checkBoxGeneratorStepEncounter->setCheckState(ui->checkBoxSearcherStepEncounter->checkState());
         ui->checkBoxGeneratorReplacement->setCheckState(ui->checkBoxSearcherReplacement->checkState());
         ui->comboBoxGeneratorReplacement0->setCurrentIndex(ui->comboBoxSearcherReplacement0->currentIndex());
         ui->comboBoxGeneratorReplacement1->setCurrentIndex(ui->comboBoxSearcherReplacement1->currentIndex());
